@@ -4,47 +4,60 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch: # Permite que você clique em um botão para gerar o APK quando quiser
+  workflow_dispatch:
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
 
     steps:
-    # 1. Copia todos os seus arquivos do repositório para a máquina virtual
-    - name: Baixar Código do Repositorio
+    - name: Baixar Codigo do Repositorio
       uses: actions/checkout@v4
 
-    # 2. Instala o Python na máquina virtual
+    - name: Garantir nome do main.py
+      run: |
+        if [ -f "app_limpo.py" ]; then mv app_limpo.py main.py; fi
+        if [ -f "executor.py" ]; then mv executor.py main.py; fi
+        if [ -f "sas.py" ]; then mv sas.py main.py; fi
+
+    - name: Configurar Flutter SDK
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: '3.22.x'
+        channel: 'stable'
+
     - name: Configurar Python
       uses: actions/setup-python@v5
       with:
         python-version: '3.11'
 
-    # 3. Instala o Java (necessário para compilar coisas do Android)
     - name: Configurar Java (JDK)
       uses: actions/setup-java@v4
       with:
         distribution: 'temurin'
         java-version: '17'
 
-    # 4. Instala as ferramentas do Android (SDK)
-    - name: Configurar Android SDK
+    - name: Configurar Android SDK e Licencas
       uses: android-actions/setup-android@v3
+      with:
+        log-accepted-android-sdk-licenses: true
 
-    # 5. Instala o Flet e as dependências listadas no seu requirements.txt
+    - name: Aceitar Licencas Android Manuais
+      run: |
+        yes | sdkmanager --licenses || true
+
     - name: Instalar Flet e Dependencias
       run: |
         python -m pip install --upgrade pip
-        pip install "flet[build]"
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+        pip install "flet[build]" requests
 
-    # 6. Executa o comando de compilação oficial do Flet para criar o APK
     - name: Compilar Arquivo APK
+      env:
+        FLET_CLI_NO_RICH_OUTPUT: "1"
+        PYTHONUTF8: "1"
       run: |
         flet build apk
 
-    # 7. Salva o APK gerado para você poder baixar direto pelo site do GitHub
     - name: Disponibilizar APK para Download
       uses: actions/upload-artifact@v4
       with:
